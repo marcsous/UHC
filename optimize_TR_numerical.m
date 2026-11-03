@@ -16,7 +16,7 @@ TRopt = fminsearch(myfun,TRinit,optimset('display','off'));
 [E TI] = efficiency(TRopt,T1null,T1int,TElast);
 fprintf('T1null=%.0f T1int=%.0f TElast=%.0f TRopt=%.0f TI=%.0f ms\n',T1null,T1int,TElast,TRopt,TI);
 
-%% function to calculate efficiency/contrast
+%% function to calculate efficiency
 function [E TI] = efficiency(TR,T1null,T1int,TElast)
 
 % TI needed for T1null
