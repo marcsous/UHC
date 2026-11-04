@@ -21,7 +21,7 @@ f = E / (T1null-T1int);
 % maximum requires df/dTR = 0
 df = diff(f,TR);
 
-% pull out common terms to help the computer
+% pull out common terms to help the computer simplify
 g = df * sym(2) * exp((TR-TElast)/T1null) * T1null * TR^(sym(3)/sym(2));
 
 % result is a function of a = TR/T1null and c = TElast/T1null only
