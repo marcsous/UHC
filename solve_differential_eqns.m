@@ -1,104 +1,60 @@
-%% solve differential equation for T1 dependence on B1
+%% solve differential equations for T1 dependence on B1
 %
 % dMfdt = -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
 % dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
 %
 clear
 
-syms kf kb R1f R1b RFb Mf_eq positive
+%% differential equations
+syms Mf Mb Mf_eq Mb_eq real
+syms kf kb K R1f R1b RFb positive
 
-% (optional) to tidy some equations
-%Mf_eq = 1;
+dMfdt = -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
+dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
 
-% thermal equilibrium constant
-K = kf/kb;
+[A s] = equationsToMatrix(-[dMfdt dMbdt],[Mf Mb]);
 
-% equilibrium magnetization
-Mb_eq = K * Mf_eq;
-
-% differential equations
-syms Mf(t) Mb(t)
-ode1 = diff(Mf,t) == -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
-ode2 = diff(Mb,t) == -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
-
-%% get coefficients bS and bL
-syms bS bL R1S R1L Mf_ss Mb_ss uf ub v real
+%% coefficients bS and bL - use initial conditions at t=0
+syms Mf_ss Mb_ss R1S R1L real
+syms bS bL v t uf ub real
 assume(0<=v<=1)
 
-% know solution is a biexponential
-Mf = Mf_ss * (1 + bS*exp(-R1S*t) +  bL*exp(-R1L*t));
+% model solution is a biexponential
+Mf = Mf_ss * (1 + bS*exp(-R1S*t) + bL*exp(-R1L*t));
 
-% initial condition 1: Mf = uf*Mf_ss
+% initial condition 1: Mf(0) = uf*Mf_ss
 Mf = subs(Mf,bL,uf-1-bS);
 
-% substitute solution into differential eqn 1
-ode3 = diff(Mf,t) == -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
+% use eval to update dMfdt with model Mf
+dMfdt = eval(dMfdt);
 
-% solve for bS 
-bS = solve(ode3,bS);
+% equate with diff(Mf,t) to get bS 
+bS = solve(diff(Mf,t)==dMfdt,bS);
 
-% bS is constant so true for all time including 0
+% set t=0 to apply initial conditions
 bS = subs(bS,t,0);
 
-% initial condition 2: Mb = ub*Mb_ss
-bS = subs(bS,Mb(0),ub*Mb_ss);
+% initial condition 2: Mb(0) = ub*Mb_ss
+bS = subs(bS,Mb,ub*Mb_ss);
 
-% remove Mb_ss: Q = Mb_ss/Mf_ss = (1-v)*K
-bS = simplify(subs(bS,Mb_ss,(1-v)*K*Mf_ss));
+% substitute Mb_ss: Q = Mb_ss/Mf_ss = (1-v)*K
+bS = simplify(subs(bS,Mb_ss,(1-v)*Mf_ss*kf/kb));
 
-% remove Mf_ss: MTR = 1-Mf_ss/Mf_eq = v*kf/(R1f+v*kf)
+% substitute Mf_ss: MTR = 1-Mf_ss/Mf_eq = v*kf/(R1f+v*kf)
 bS = simplify(subs(bS,Mf_ss,(1-v*kf/(R1f+v*kf))*Mf_eq));
 
-% now calculate bL 
-bL = simplify(uf-1-bS);
+% now calculate bL (initial condition 1)
+bL = uf-1-bS;
 
 % display
 fprintf('<strong>bS</strong>\n');
 pretty(bS);
 
-fprintf('<strong>bL</strong>\n');
-pretty(bL);
-
-%% steady state (t->Inf)
-
-% solve to get R1L and R1S
-soln = dsolve([ode1 ode2]);
-
-% limits() with t->Inf doesn't work so expand all terms and
-% manually exclude any with a t-dependence (kludgy but works)
-
-tmp = children(expand(soln.Mf));
-for k = 1:numel(tmp)
-    if has(tmp{k},t)
-        tmp{k} = sym(0);
-    end
-end
-Mf_ss = simplify(sum([tmp{:}]));
-
-fprintf('<strong>Mf_ss (t->Inf)</strong>\n');
-pretty(Mf_ss);
-
-tmp = children(expand(soln.Mb));
-for k = 1:numel(tmp)
-    if has(tmp{k},t)
-        tmp{k} = sym(0);
-    end
-end
-Mb_ss = simplify(sum([tmp{:}]));
-
-fprintf('<strong>Mb_ss (t->Inf)</strong>\n');
-pretty(Mb_ss);
-
-%% relaxation rates (exact)
-
-% short exponential term 
-R1S = (RFb+R1b+kb+R1f+kf + sqrt((RFb+R1b+kb-R1f-kf)^2+4*kf*kb)) / 2;
-
-% long exponential term
-R1L = (RFb+R1b+kb+R1f+kf - sqrt((RFb+R1b+kb-R1f-kf)^2+4*kf*kb)) / 2;
-
-% limits as RFb -> Inf
-R1SAT = limit(R1L,RFb,Inf); % R1SAT = R1f + kf
+%% rates
+tmp = eig(A);
+R1L = tmp(1);
+R1S = tmp(2);
+R1SAT = limit(R1L,RFb,Inf);
 
 fprintf('<strong>R1S</strong>\n');
 pretty(R1S);
@@ -106,40 +62,66 @@ pretty(R1S);
 fprintf('<strong>R1L</strong>\n');
 pretty(R1L);
 
-fprintf('<strong>R1SAT (R1L as RFb->Inf)</strong>\n');
+fprintf('<strong>R1SAT (R1L at RFb->Inf)</strong>\n');
 pretty(R1SAT);
 
-%% quotient Q at steady state
+%% steady state at t->Inf (dM/dt = 0 => A - s = 0)
+tmp = A \ s;
+Mf_ss = tmp(1);
+Mb_ss = tmp(2);
 
-% quotient Q = Mb/Mf at steady state
-Q = Mb_ss/Mf_ss; % Q = K * (R1b*R1f + R1f*kb + R1b*kf) / (R1b*R1f + R1f*RFb + R1f*kb + R1b*kf)
+% quotient Q at steady state
+Q = Mb_ss/Mf_ss;
+
+% substitute K = Mb_eq / Mf_eq = kf / kb
+Q = simplify(subs(Q,Mb_eq,kf*Mf_eq/kb));
+Q = simplify(subs(Q,kf/kb,K));
 
 fprintf('<strong>Q = Mb/Mf</strong>\n');
 pretty(Q);
-
-% saturation fraction v = 1-Q/K
-fprintf('<strong>v = 1-Q/K</strong>\n');
-pretty(simplify(1-Q/K));
 
 %% MTR = 1 - Mf(v)/Mf(0) at steady state
 
 % RFb as a function of v
 RFb_v = solve(v==1-Q/K,RFb);
 
-fprintf('<strong>RFb</strong>\n');
-pretty(simplify(RFb_v));
+% Mf_ss and Mb_ss as functions of v
+Mf_ss = simplify(subs(Mf_ss,RFb,RFb_v));
+Mb_ss = simplify(subs(Mb_ss,RFb,RFb_v));
 
-% steady state magnetization as a function of v
-Mf_v = simplify(subs(Mf_ss,RFb,RFb_v));
-
-fprintf('<strong>Mf_ss</strong>\n');
-pretty(Mf_v);
+% substitute K = Mb_eq / Mf_eq = kf / kb
+Mf_ss = simplify(subs(Mf_ss,Mb_eq,kf*Mf_eq/kb));
+Mb_ss = simplify(subs(Mb_ss,Mf_eq,kb*Mb_eq/kf));
 
 % MTR = 1 - Mf(v)/Mf(0)
-MTR = simplify(1-Mf_v/subs(Mf_v,v,0));
+MTR = 1-Mf_ss/subs(Mf_ss,v,0);
+
+% substitute K = Mb_eq / Mf_eq = kf / kb
+MTR = simplify(subs(MTR,Mb_eq,kf*Mf_eq/kb));
+
+fprintf('<strong>Mf_ss</strong>\n');
+pretty(Mf_ss);
+
+fprintf('<strong>Mb_ss</strong>\n');
+pretty(Mb_ss);
 
 fprintf('<strong>MTR</strong>\n');
 pretty(MTR);
+
+%% express v in terms of B1
+syms g gamma B1 positive
+
+% saturation fraction v = 1-Q/K
+v = solve(RFb_v==RFb,v);
+
+% RFb = pi*g*gamma^2*B1^2 
+v_B1 = subs(v,RFb,pi*g*gamma^2*B1^2);
+
+fprintf('<strong>v (in terms of RFb)</strong>\n');
+pretty(v);
+
+fprintf('<strong>v (in terms of B1)</strong>\n');
+pretty(v_B1);
 
 %% approximate formulas (large kb assumption)
 
@@ -148,10 +130,13 @@ R1S_v = simplify(series(subs(R1S,RFb,RFb_v),kb,Inf,'order',1));
 R1L_v = simplify(series(subs(R1L,RFb,RFb_v),kb,Inf,'order',2));
 
 % coefficients - use eval to update R1S and R1L inline 
-exact = subs(eval(bS/bL),RFb,RFb_v);
+bSbL = subs(eval(bS/bL),RFb,RFb_v);
 
 % simplifying approximation
-approx = simplify(series(exact,kb,Inf,'order',2));
+bSbL = simplify(series(bSbL,kb,Inf,'order',2));
+
+% substitute K = kf / kb
+bSbL = subs(bSbL,kf/kb,K);
 
 fprintf('<strong>R1S (approx)</strong>\n');
 pretty(R1S_v);
@@ -160,20 +145,7 @@ fprintf('<strong>R1L (approx)</strong>\n');
 pretty(R1L_v);
 
 fprintf('<strong>bS/bL (approx)</strong>\n');
-pretty(approx);
-
-%% relate v to B1
-
-syms g gamma B1 positive
-
-% v as a function of B1
-v_B1 = solve(RFb_v==RFb,v);
-
-% B1 = sqrt(RFb/pi/g)/gamma; % T
-v_B1 = subs(v_B1,RFb,pi*g*gamma^2*B1^2);
-
-fprintf('<strong>v (as function of B1)</strong>\n');
-pretty(v_B1);
+pretty(bSbL);
 
 %% sensitivity of T1L to kf
 if 0
