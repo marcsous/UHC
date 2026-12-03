@@ -6,8 +6,8 @@
 clear
 
 %% differential equations
-syms kf kb K R1f R1b RFb positive
-syms Mf Mb Mf_eq Mb_eq real
+syms kf kb K R1f R1b RFb Mf_eq Mb_eq positive
+syms Mf Mb real
 
 dMfdt = -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
 dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
@@ -15,9 +15,10 @@ dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
 [A s] = equationsToMatrix(-[dMfdt dMbdt],[Mf Mb]);
 
 %% coefficients bS and bL - use initial conditions at t=0
-syms Mf_ss Mb_ss bS bL uf ub real
-syms v t R1S R1L positive
-assume(0<=v<=1)
+syms Mf_ss Mb_ss R1S R1L positive
+syms bS bL uf ub t v real
+assume(0<=v<1)
+assume(t>=0)
 
 % model solution is biexponential
 Mf = Mf_ss * (1 + bS*exp(-R1S*t) + bL*exp(-R1L*t));
