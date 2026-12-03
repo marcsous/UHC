@@ -6,8 +6,8 @@
 clear
 
 %% differential equations
-syms Mf Mb Mf_eq Mb_eq real
 syms kf kb K R1f R1b RFb positive
+syms Mf Mb Mf_eq Mb_eq real
 
 dMfdt = -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
 dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
@@ -15,11 +15,11 @@ dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
 [A s] = equationsToMatrix(-[dMfdt dMbdt],[Mf Mb]);
 
 %% coefficients bS and bL - use initial conditions at t=0
-syms Mf_ss Mb_ss R1S R1L real
-syms bS bL v t uf ub real
+syms Mf_ss Mb_ss bS bL uf ub real
+syms v t R1S R1L positive
 assume(0<=v<=1)
 
-% model solution is a biexponential
+% model solution is biexponential
 Mf = Mf_ss * (1 + bS*exp(-R1S*t) + bL*exp(-R1L*t));
 
 % initial condition 1: Mf(0) = uf*Mf_ss
@@ -186,8 +186,6 @@ warning on
 %dSIRb = (subs(Sb,TI,TI1)-subs(Sb,TI,TI2))/(subs(Sb,TI,TI1)+subs(Sb,TI,TI2))
 %dSIRc = (subs(Sc,TI,TI1)-subs(Sc,TI,TI2))/(subs(Sc,TI,TI1)+subs(Sc,TI,TI2))
 %dSIRd = (subs(Sd,TI,TI1)-subs(Sd,TI,TI2))/(subs(Sd,TI,TI1)+subs(Sd,TI,TI2))
-
-% linear regression between the nullpoints
 
 end
 
