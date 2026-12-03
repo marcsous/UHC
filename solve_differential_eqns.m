@@ -17,7 +17,7 @@ dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
 %% coefficients bS and bL - use initial conditions at t=0
 syms Mf_ss Mb_ss R1S R1L positive
 syms bS bL uf ub t v real
-assume(0<=v<1)
+assume(v>=0 && v<1)
 assume(t>=0)
 
 % model solution is biexponential
