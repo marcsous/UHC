@@ -1,4 +1,6 @@
-%% solve differential equations for T1 dependence on B1
+%% solve differential equations for T1 variation with B1
+%
+% binary spin bath model with irradiation of bound pool
 %
 % dMfdt = -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
 % dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
