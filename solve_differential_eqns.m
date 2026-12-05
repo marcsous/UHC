@@ -8,13 +8,15 @@
 clear
 
 %% differential equations
-syms kf kb K R1f R1b RFb Mf_eq Mb_eq positive
-syms Mf Mb real
+syms kf kb K R1f R1b Mf_eq Mb_eq positive
+syms Mf Mb RFb real
+assume(RFb>=0)
 
 dMfdt = -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
 dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
 
-[A s] = equationsToMatrix(-[dMfdt dMbdt],[Mf Mb]);
+% matrix form: dM/dt = A * M - b for M = [Mf Mb]
+[A b] = equationsToMatrix([dMfdt dMbdt],[Mf Mb]);
 
 %% coefficients bS and bL - use initial conditions at t=0
 syms Mf_ss Mb_ss R1S R1L positive
@@ -22,28 +24,28 @@ syms bS bL uf ub t v real
 assume(v>=0 & v<1)
 assume(t>=0)
 
-% model solution is biexponential
+% model solution is a biexponential
 Mf = Mf_ss * (1 + bS*exp(-R1S*t) + bL*exp(-R1L*t));
 
-% initial condition 1: Mf(0) = uf*Mf_ss
+% initial condition 1: Mf(0) = uf*Mf_ss (eliminate bL)
 Mf = subs(Mf,bL,uf-1-bS);
 
-% use eval to update dMfdt with model Mf
+% use eval to update dMfdt in-place with model solution
 dMfdt = eval(dMfdt);
 
 % equate with diff(Mf,t) to get bS 
 bS = solve(diff(Mf,t)==dMfdt,bS);
 
-% set t=0 to apply initial conditions
-bS = subs(bS,t,0);
-
-% initial condition 2: Mb(0) = ub*Mb_ss
+% initial condition 2: Mb(0) = ub*Mb_ss (eliminate Mb)
 bS = subs(bS,Mb,ub*Mb_ss);
 
-% substitute Mb_ss: Q = Mb_ss/Mf_ss = (1-v)*K
+% set t=0 as per initial conditions
+bS = subs(bS,t,0);
+
+% eliminate Mb_ss: Q = Mb_ss/Mf_ss = (1-v)*K
 bS = simplify(subs(bS,Mb_ss,(1-v)*Mf_ss*kf/kb));
 
-% substitute Mf_ss: MTR = 1-Mf_ss/Mf_eq = v*kf/(R1f+v*kf)
+% eliminate Mf_ss: MTR = 1-Mf_ss/Mf_eq = v*kf/(R1f+v*kf)
 bS = simplify(subs(bS,Mf_ss,(1-v*kf/(R1f+v*kf))*Mf_eq));
 
 % now calculate bL (initial condition 1)
@@ -55,8 +57,8 @@ pretty(bS);
 
 %% rates
 tmp = eig(A);
-R1L = tmp(1);
-R1S = tmp(2);
+R1S = -tmp(1);
+R1L = -tmp(2);
 R1SAT = limit(R1L,RFb,Inf);
 
 fprintf('<strong>R1S</strong>\n');
@@ -68,8 +70,8 @@ pretty(R1L);
 fprintf('<strong>R1SAT (R1L at RFb->Inf)</strong>\n');
 pretty(R1SAT);
 
-%% steady state at t->Inf (dM/dt = 0 => A - s = 0)
-tmp = A \ s;
+%% steady state at t->Inf (dM/dt = 0 => A*M - b = 0)
+tmp = A \ b;
 Mf_ss = tmp(1);
 Mb_ss = tmp(2);
 
@@ -114,7 +116,7 @@ pretty(MTR);
 %% express v in terms of B1
 syms g gamma B1 positive
 
-% saturation fraction v = 1-Q/K
+% saturation fraction
 v = solve(RFb_v==RFb,v);
 
 % RFb = pi*g*gamma^2*B1^2 
@@ -132,7 +134,7 @@ pretty(v_B1);
 R1S_v = simplify(series(subs(R1S,RFb,RFb_v),kb,Inf,'order',1));
 R1L_v = simplify(series(subs(R1L,RFb,RFb_v),kb,Inf,'order',2));
 
-% coefficients - use eval to update R1S and R1L inline 
+% coefficients - use eval to update R1S and R1L in-place 
 bSbL = subs(eval(bS/bL),RFb,RFb_v);
 
 % simplifying approximation
@@ -160,22 +162,24 @@ dT1LdR1b = simplify(diff(1/R1L,R1b));
 
 end
 
-%% 4 Hajnal scenarios for IR MT
+%% scenarios for IR MT
 if 0
 
+syms v real
 syms TI positive
+assume(v>=0 & v<1)
 
-% baseline at v=0
-Mf_0  = subs(Mf_v,v,0);
-R1L_0 = subs(R1L_v,v,0);
+% Mf and R1 as functions of v
+Mf = symfun(Mf_ss/Mf_eq,v);
+R1 = symfun(R1L_v,v);
 
 % signal equations (hajnal 1992 describes 4 cases)
-Sa = (Mf_0 - (Mf_0 + Mf_0)*exp(-TI*R1L_0)); % (a) no MT
-Sb = (Mf_v - (Mf_v + Mf_0)*exp(-TI*R1L_0)); % (b) MT pre IR only
-Sc = (Mf_v - (Mf_v + Mf_v)*exp(-TI*R1L_v)); % (c) MT pre and post
-Sd = (Mf_0 - (Mf_v + Mf_0)*exp(-TI*R1L_v)); % (d) MT post IR only
+Sa = abs(Mf(0) - (Mf(0) + Mf(0))*exp(-TI*R1(0))); % (a) no MT
+Sb = abs(Mf(v) - (Mf(v) + Mf(0))*exp(-TI*R1(0))); % (b) MT pre IR only
+Sc = abs(Mf(v) - (Mf(v) + Mf(v))*exp(-TI*R1(v))); % (c) MT pre and post
+Sd = abs(Mf(0) - (Mf(v) + Mf(0))*exp(-TI*R1(v))); % (d) MT post IR only
 
-% nulling times
+% null points (TI that zeros the signal)
 warning off
 TIa = simplify(solve(Sa==0,TI));
 TIb = simplify(solve(Sb==0,TI));
@@ -191,4 +195,3 @@ warning on
 %dSIRd = (subs(Sd,TI,TI1)-subs(Sd,TI,TI2))/(subs(Sd,TI,TI1)+subs(Sd,TI,TI2))
 
 end
-
