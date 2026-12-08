@@ -15,8 +15,11 @@ assume(RFb>=0)
 dMfdt = -R1f*(Mf - Mf_eq) - kf*Mf + kb*Mb;
 dMbdt = -R1b*(Mb - Mb_eq) - kb*Mb + kf*Mf - RFb*Mb;
 
-% matrix form: dM/dt = A * M - b for M = [Mf Mb]
+% matrix form: dM/dt = A * M + b with M = [Mf Mb]
 [A b] = equationsToMatrix([dMfdt dMbdt],[Mf Mb]);
+
+% fix sign convention
+b = -b;
 
 %% coefficients bS and bL - use initial conditions at t=0
 syms Mf_ss Mb_ss R1S R1L positive
@@ -70,10 +73,10 @@ pretty(R1L);
 fprintf('<strong>R1SAT (R1L at RFb->Inf)</strong>\n');
 pretty(R1SAT);
 
-%% steady state at t->Inf (dM/dt = 0 => A*M - b = 0)
+%% steady state at t->Inf (dM/dt = 0 => A*M + b = 0)
 tmp = A \ b;
-Mf_ss = tmp(1);
-Mb_ss = tmp(2);
+Mf_ss = -tmp(1);
+Mb_ss = -tmp(2);
 
 % quotient Q at steady state
 Q = Mb_ss/Mf_ss;
@@ -135,7 +138,10 @@ R1S_v = simplify(series(subs(R1S,RFb,RFb_v),kb,Inf,'order',1));
 R1L_v = simplify(series(subs(R1L,RFb,RFb_v),kb,Inf,'order',2));
 
 % coefficients - use eval to update R1S and R1L in-place 
-bSbL = subs(eval(bS/bL),RFb,RFb_v);
+bSbL = eval(bS/bL);
+
+% convert to a function of v
+bSbL = subs(bSbL,RFb,RFb_v);
 
 % simplifying approximation
 bSbL = simplify(series(bSbL,kb,Inf,'order',2));
@@ -152,7 +158,7 @@ pretty(R1L_v);
 fprintf('<strong>bS/bL (approx)</strong>\n');
 pretty(bSbL);
 
-%% sensitivity of T1L to kf
+%% sensitivity of T1L to MT parameters
 if 0
 
 dT1Ldkf  = simplify(diff(1/R1L,kf));
@@ -160,9 +166,26 @@ dT1Ldkb  = simplify(diff(1/R1L,kb));
 dT1LdR1f = simplify(diff(1/R1L,R1f));
 dT1LdR1b = simplify(diff(1/R1L,R1b));
 
+% dT1L/dT2
+shape = 'superLorentzian';
+
+syms T2 delta pi positive
+switch shape
+    case 'Lorentzian';
+        g = (T2/pi)/(1+(2*pi*delta*T2)^2);
+        dT1LdT2 = -subs(diff(R1L,RFb)/R1L^2,RFb,pi*g*gamma^2*B1^2)*pi*gamma^2*B1^2*(1/pi)*(1-(2*pi*delta*T2)^2)/(1+(2*pi*delta*T2)^2)^2;
+    case 'Gaussian';
+        g = (T2/sqrt(2*pi))*exp(-(2*pi*delta*T2)^2/2);
+        dT1LdT2 = -subs(diff(R1L,RFb)/R1L^2,RFb,pi*g*gamma^2*B1^2)*pi*gamma^2*B1^2*exp(-(2*pi*delta*T2)^2/2)*(1-(2*pi*delta*T2)^2)/sqrt(2*pi);
+    case 'superLorentzian';
+        f = @(z)abs(3*z.^2-1); % z=cos(theta)
+        g = (T2*sqrt(2/pi))*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z),0,1);
+        dT1LdT2 = -subs(diff(R1L,RFb)/R1L^2,RFb,pi*g*gamma^2*B1^2)*pi*gamma^2*B1^2*(g/T2-4*sqrt(2/pi)*(2*pi*delta*T2)^2*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z).^3,0,1));
 end
 
-%% scenarios for IR MT
+end
+
+%% scenarios for IR with MT
 if 0
 
 syms v real
@@ -179,7 +202,7 @@ Sb = abs(Mf(v) - (Mf(v) + Mf(0))*exp(-TI*R1(0))); % (b) MT pre IR only
 Sc = abs(Mf(v) - (Mf(v) + Mf(v))*exp(-TI*R1(v))); % (c) MT pre and post
 Sd = abs(Mf(0) - (Mf(v) + Mf(0))*exp(-TI*R1(v))); % (d) MT post IR only
 
-% null points (TI that zeros the signal)
+% null points (TI to zero the signal)
 warning off
 TIa = simplify(solve(Sa==0,TI));
 TIb = simplify(solve(Sb==0,TI));
@@ -188,10 +211,11 @@ TId = simplify(solve(Sd==0,TI));
 warning on
 
 % dSIR functions
-%syms TI1 TI2 positive
-%dSIRa = (subs(Sa,TI,TI1)-subs(Sa,TI,TI2))/(subs(Sa,TI,TI1)+subs(Sa,TI,TI2))
-%dSIRb = (subs(Sb,TI,TI1)-subs(Sb,TI,TI2))/(subs(Sb,TI,TI1)+subs(Sb,TI,TI2))
-%dSIRc = (subs(Sc,TI,TI1)-subs(Sc,TI,TI2))/(subs(Sc,TI,TI1)+subs(Sc,TI,TI2))
-%dSIRd = (subs(Sd,TI,TI1)-subs(Sd,TI,TI2))/(subs(Sd,TI,TI1)+subs(Sd,TI,TI2))
+syms TI1 TI2 positive
+assume(TI1 < TI2)
+dSIRa = simplify(subs(Sa,TI,TI1)-subs(Sa,TI,TI2))/(subs(Sa,TI,TI1)+subs(Sa,TI,TI2));
+dSIRb = simplify(subs(Sb,TI,TI1)-subs(Sb,TI,TI2))/(subs(Sb,TI,TI1)+subs(Sb,TI,TI2));
+dSIRc = simplify(subs(Sc,TI,TI1)-subs(Sc,TI,TI2))/(subs(Sc,TI,TI1)+subs(Sc,TI,TI2));
+dSIRd = simplify(subs(Sd,TI,TI1)-subs(Sd,TI,TI2))/(subs(Sd,TI,TI1)+subs(Sd,TI,TI2));
 
 end
