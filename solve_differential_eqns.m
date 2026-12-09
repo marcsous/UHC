@@ -186,7 +186,7 @@ switch shape
         dgdT2 = simplify(diff(g,T2));
     case 'superLorentzian';
         f = @(z)abs(3*z.^2-1); % z=cos(theta)
-        g = (T2*sqrt(2/pi))*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z),0,1);
+        g = (T2*sqrt(2/pi))*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z).^1,0,1);
         dgdT2 = -sqrt(2/pi)*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z).^3,0,1)*(4*pi*delta*T2)^2+g/T2;
 end
 
