@@ -68,7 +68,7 @@ Mb_ss = -tmp(2);
 Q = Mb_ss/Mf_ss;
 
 % substitute K = Mb_eq / Mf_eq = kf / kb
-Q = simplify(subs(Q,Mb_eq,kf*Mf_eq/kb));
+Q = simplify(subs(Q,Mb_eq,Mf_eq*kf/kb));
 Q = simplify(subs(Q,kf/kb,K));
 
 fprintf('<strong>Q = Mb/Mf</strong>\n');
@@ -112,7 +112,7 @@ bS = subs(bS,sym('Mb_ss'),Mb_ss);
 % eliminate Mf_ss
 bS = subs(bS,sym('Mf_ss'),Mf_ss);
 
-% eliminate Mb_eq and Mf_eq
+% eliminate Mb_eq (and Mf_eq)
 bS = simplify(subs(bS,sym('Mb_eq'),Mf_eq*kf/kb));
 
 % calculate bL (initial condition 1)
@@ -180,14 +180,14 @@ syms T2 delta pi positive
 switch shape
     case 'Lorentzian';
         g = (T2/pi)/(1+(2*pi*delta*T2)^2);
-        dT1LdT2 = -subs(diff(R1L,RFb)/R1L^2,RFb,pi*g*gamma^2*B1^2)*pi*gamma^2*B1^2*(1/pi)*(1-(2*pi*delta*T2)^2)/(1+(2*pi*delta*T2)^2)^2;
+        dgdT2 = simplify(diff(g,T2));
     case 'Gaussian';
         g = (T2/sqrt(2*pi))*exp(-(2*pi*delta*T2)^2/2);
-        dT1LdT2 = -subs(diff(R1L,RFb)/R1L^2,RFb,pi*g*gamma^2*B1^2)*pi*gamma^2*B1^2*exp(-(2*pi*delta*T2)^2/2)*(1-(2*pi*delta*T2)^2)/sqrt(2*pi);
+        dgdT2 = simplify(diff(g,T2));
     case 'superLorentzian';
         f = @(z)abs(3*z.^2-1); % z=cos(theta)
         g = (T2*sqrt(2/pi))*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z),0,1);
-        dT1LdT2 = -subs(diff(R1L,RFb)/R1L^2,RFb,pi*g*gamma^2*B1^2)*pi*gamma^2*B1^2*(g/T2-4*sqrt(2/pi)*(2*pi*delta*T2)^2*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z).^3,0,1));
+        dgdT2 = -sqrt(2/pi)*integral(@(z)exp(-2*(2*pi*delta*T2./f(z)).^2)./f(z).^3,0,1)*(4*pi*delta*T2)^2+g/T2;
 end
 
 end
