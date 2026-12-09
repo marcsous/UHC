@@ -23,8 +23,7 @@ b = -b;
 
 %% coefficients bS and bL - use initial conditions at t=0
 syms Mf_ss Mb_ss R1S R1L positive
-syms bS bL uf ub t v real
-assume(v>=0 & v<1)
+syms bS bL uf ub t real
 assume(t>=0)
 
 % model solution is a biexponential
@@ -33,30 +32,17 @@ Mf = Mf_ss * (1 + bS*exp(-R1S*t) + bL*exp(-R1L*t));
 % initial condition 1: Mf(0) = uf*Mf_ss (eliminate bL)
 Mf = subs(Mf,bL,uf-1-bS);
 
-% use eval to update dMfdt in-place with model solution
-dMfdt = eval(dMfdt);
+% substutute model solution into differential eqn
+dMfdt = subs(dMfdt,sym('Mf'),Mf);
 
-% equate with diff(Mf,t) to get bS 
-bS = solve(diff(Mf,t)==dMfdt,bS);
+% equate dMfdt with diff(Mf,t) to get bS 
+bS = solve(dMfdt==diff(Mf,t),bS);
 
 % initial condition 2: Mb(0) = ub*Mb_ss (eliminate Mb)
 bS = subs(bS,Mb,ub*Mb_ss);
 
 % set t=0 as per initial conditions
 bS = subs(bS,t,0);
-
-% eliminate Mb_ss: Q = Mb_ss/Mf_ss = (1-v)*K
-bS = simplify(subs(bS,Mb_ss,(1-v)*Mf_ss*kf/kb));
-
-% eliminate Mf_ss: MTR = 1-Mf_ss/Mf_eq = v*kf/(R1f+v*kf)
-bS = simplify(subs(bS,Mf_ss,(1-v*kf/(R1f+v*kf))*Mf_eq));
-
-% now calculate bL (initial condition 1)
-bL = uf-1-bS;
-
-% display
-fprintf('<strong>bS</strong>\n');
-pretty(bS);
 
 %% rates
 tmp = eig(A);
@@ -88,7 +74,9 @@ Q = simplify(subs(Q,kf/kb,K));
 fprintf('<strong>Q = Mb/Mf</strong>\n');
 pretty(Q);
 
-%% MTR = 1 - Mf(v)/Mf(0) at steady state
+%% express using saturation fraction
+syms v real
+assume(v>=0 & v<1)
 
 % RFb as a function of v
 RFb_v = solve(v==1-Q/K,RFb);
@@ -116,6 +104,24 @@ pretty(Mb_ss);
 fprintf('<strong>MTR</strong>\n');
 pretty(MTR);
 
+%% update coefficients with steady-state values 
+
+% eliminate Mb_ss
+bS = subs(bS,sym('Mb_ss'),Mb_ss);
+
+% eliminate Mf_ss
+bS = subs(bS,sym('Mf_ss'),Mf_ss);
+
+% eliminate Mb_eq and Mf_eq
+bS = simplify(subs(bS,sym('Mb_eq'),Mf_eq*kf/kb));
+
+% calculate bL (initial condition 1)
+bL = uf-1-bS;
+
+% display
+fprintf('<strong>bS</strong>\n');
+pretty(bS);
+
 %% express v in terms of B1
 syms g gamma B1 positive
 
@@ -124,9 +130,6 @@ v = solve(RFb_v==RFb,v);
 
 % RFb = pi*g*gamma^2*B1^2 
 v_B1 = subs(v,RFb,pi*g*gamma^2*B1^2);
-
-fprintf('<strong>v (in terms of RFb)</strong>\n');
-pretty(v);
 
 fprintf('<strong>v (in terms of B1)</strong>\n');
 pretty(v_B1);
@@ -137,8 +140,12 @@ pretty(v_B1);
 R1S_v = simplify(series(subs(R1S,RFb,RFb_v),kb,Inf,'order',1));
 R1L_v = simplify(series(subs(R1L,RFb,RFb_v),kb,Inf,'order',2));
 
-% coefficients - use eval to update R1S and R1L in-place 
-bSbL = eval(bS/bL);
+% coefficients 
+bSbL = bS/bL;
+
+% eliminate R1S and R1L
+bSbL = subs(bSbL,sym('R1S'),R1S);
+bSbL = subs(bSbL,sym('R1L'),R1L);
 
 % convert to a function of v
 bSbL = subs(bSbL,RFb,RFb_v);
